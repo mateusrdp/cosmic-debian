@@ -231,7 +231,7 @@ available as official Debian packages.
 
 The **Release** workflow does everything, with no manual steps:
 
-- **Every Friday at 07:00 AEST** it checks the latest stable `epoch-X.Y.Z` tag
+- **Every Friday at 07:00 Sydney time** (AEST/AEDT) it checks the latest stable `epoch-X.Y.Z` tag
   of [cosmic-epoch](https://github.com/pop-os/cosmic-epoch) and, if it isn't
   released here yet, builds all packages in a `debian:sid` container, publishes
   the GitHub release and refreshes the APT repository.

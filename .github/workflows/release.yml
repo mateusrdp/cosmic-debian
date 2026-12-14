@@ -8,9 +8,9 @@ name: Release
 
 on:
   schedule:
-    # Fridays 07:00 AEST; Brisbane stays on AEST (UTC+10) all year.
+    # Fridays 07:00 Sydney time (AEST/AEDT, daylight saving handled by GitHub).
     - cron: '0 7 * * 5'
-      timezone: Australia/Brisbane
+      timezone: Australia/Sydney
   workflow_dispatch:
     inputs:
       epoch:
