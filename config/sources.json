@@ -17,7 +17,12 @@
     },
     { "name": "cosmic-launcher", "repo": "pop-os/cosmic-launcher", "kind": "epoch" },
     { "name": "cosmic-notifications", "repo": "pop-os/cosmic-notifications", "kind": "epoch" },
-    { "name": "cosmic-osd", "repo": "pop-os/cosmic-osd", "kind": "epoch" },
+    {
+      "name": "cosmic-osd", "repo": "pop-os/cosmic-osd", "kind": "epoch",
+      "control": [
+        { "package": "cosmic-osd", "field": "Build-Depends", "remove": "cosmic-randr" }
+      ]
+    },
     { "name": "cosmic-osk", "repo": "pop-os/cosmic-osk", "kind": "epoch" },
     { "name": "cosmic-panel", "repo": "pop-os/cosmic-panel", "kind": "epoch" },
     { "name": "cosmic-randr", "repo": "pop-os/cosmic-randr", "kind": "epoch" },

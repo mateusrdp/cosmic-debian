@@ -96,8 +96,9 @@ jobs:
           docker-image: debian:sid
           source-dir: src
           artifacts-dir: out
-          extra-build-deps: perl ${{ matrix.extra_build_deps }}
-          before-build-hook: sh scripts/prepare-source.sh
+          # ca-certificates: cargo fetches crates and git dependencies over HTTPS.
+          extra-build-deps: ca-certificates ${{ matrix.extra_build_deps }}
+          setup-hook: sh scripts/prepare-source.sh
           # The checkout is pristine; pre-clean is where upstream vendors crates.
           buildpackage-opts: --build=binary --no-sign --no-pre-clean
 
@@ -111,8 +112,8 @@ jobs:
         with:
           name: packages-${{ matrix.name }}
           path: |
-            out/*.deb
-            out/*.buildinfo
+            packages/*.deb
+            packages/*.buildinfo
           if-no-files-found: error
           retention-days: 3
 

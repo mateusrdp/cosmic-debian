@@ -33,8 +33,9 @@ A run goes through these jobs:
 - `lfs`: `true` when the repository stores files in Git LFS.
 - `extra_build_deps`: build dependencies missing from upstream's `debian/control`.
 - `exclude`: binary packages not to publish.
-- `control`: edits to runtime relations of a binary package, e.g.
-  `{ "package": "cosmic-foo", "field": "Depends", "add": "bar" }` or
+- `control`: edits to the relations of a binary package (`Depends`,
+  `Recommends`…) or of the source (`Build-Depends`, matched by source name),
+  e.g. `{ "package": "cosmic-foo", "field": "Depends", "add": "bar" }` or
   `"remove": "bar"` (drops clauses whose first package is `bar`).
 
 **Incompatible dependency version**: add a pin to `config/pins.json` (see the
