@@ -15,6 +15,7 @@ use warnings;
 use JSON::PP qw(decode_json);
 
 my @RUNTIME_FIELDS = qw(Pre-Depends Depends Recommends Suggests);
+my @BUILD_FIELDS   = qw(Build-Depends Build-Depends-Arch Build-Depends-Indep);
 my $OPERATOR       = qr/<<|<=|>=|>>|=|<|>/;
 
 # Exact versions become lower bounds and upper bounds are dropped.
@@ -62,10 +63,33 @@ sub pin_relation {
     return "$pin->{dependency} ($operator $version)";
 }
 
+# Applies the edits that target this paragraph (by Source or Package name) to
+# the given relation fields, optionally relaxing existing relations first.
+sub edit_fields {
+    my ($paragraph, $name, $fields, $relax, @edits) = @_;
+    for my $field (@$fields) {
+        my @clauses = clauses($paragraph->{$field});
+        @clauses = map { relax($_) } @clauses if $relax;
+        for my $edit (grep { $_->{package} eq $name && $_->{field} eq $field } @edits) {
+            @clauses = grep { clause_package($_) ne $edit->{remove} } @clauses
+              if defined $edit->{remove};
+            push @clauses, $edit->{add}
+              if defined $edit->{add} && !grep { $_ eq $edit->{add} } @clauses;
+        }
+        if (@clauses) {
+            $paragraph->{$field} = join ', ', @clauses;
+            print "$name $field: $paragraph->{$field}\n";
+        }
+        else {
+            delete $paragraph->{$field};
+        }
+    }
+}
+
 sub edit_control {
     my ($config_dir, $source_name, $control_file) = @_;
 
-    # Only present in the build container, where libdpkg-perl is installed.
+    # Only needed in the build container, where prepare-source.sh installs it.
     require Dpkg::Control::Info;
 
     my ($source) = grep { $_->{name} eq $source_name }
@@ -79,23 +103,14 @@ sub edit_control {
     );
 
     my $control = Dpkg::Control::Info->new($control_file);
+
+    # Build relations are edited as-is: their exact versions (debhelper-compat)
+    # are build-time requirements, not runtime ones.
+    my $source_paragraph = $control->get_source;
+    edit_fields($source_paragraph, $source_paragraph->{Source}, \@BUILD_FIELDS, 0, @edits);
+
     for my $package ($control->get_packages) {
-        for my $field (@RUNTIME_FIELDS) {
-            my @clauses = map { relax($_) } clauses($package->{$field});
-            for my $edit (grep { $_->{package} eq $package->{Package} && $_->{field} eq $field } @edits) {
-                @clauses = grep { clause_package($_) ne $edit->{remove} } @clauses
-                  if defined $edit->{remove};
-                push @clauses, $edit->{add}
-                  if defined $edit->{add} && !grep { $_ eq $edit->{add} } @clauses;
-            }
-            if (@clauses) {
-                $package->{$field} = join ', ', @clauses;
-                print "$package->{Package} $field: $package->{$field}\n";
-            }
-            else {
-                delete $package->{$field};
-            }
-        }
+        edit_fields($package, $package->{Package}, \@RUNTIME_FIELDS, 1, @edits);
     }
 
     open my $fh, '>', $control_file or die "Cannot write $control_file: $!\n";
