@@ -25,6 +25,6 @@ assignees: ''
 
 ## Platform informations
 
-  - Debian distribution: testing or unstable
+  - Debian distribution: unstable (sid)
   - Kernel version (uname -mrs):
   - COSMIC version installed (apt policy cosmic-session):

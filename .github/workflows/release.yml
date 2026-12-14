@@ -1,0 +1,163 @@
+# Builds every COSMIC component, app and depends package for Debian unstable,
+# publishes them as a GitHub release and refreshes the APT repository.
+#
+# Scheduled runs build the latest upstream epoch only when it isn't released
+# yet. Manual runs always build: an already released epoch gets a rebuild
+# version (X.Y.Z+bN) so apt upgrades to it.
+name: Release
+
+on:
+  schedule:
+    # Fridays 07:00 AEST; Brisbane stays on AEST (UTC+10) all year.
+    - cron: '0 7 * * 5'
+      timezone: Australia/Brisbane
+  workflow_dispatch:
+    inputs:
+      epoch:
+        description: COSMIC epoch to build, e.g. 1.12.0 (empty = latest upstream)
+        type: string
+        default: ''
+      publish:
+        description: Publish the release and APT repository (untick to only build)
+        type: boolean
+        default: true
+
+permissions: {}
+
+# Queued runs wait instead of cancelling a release halfway through.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      epoch: ${{ steps.plan.outputs.epoch }}
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve epoch and version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_EPOCH: ${{ inputs.epoch }}
+        run: scripts/plan-release.sh
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      # Let every package finish so one run reports all broken packages.
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout packaging
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Epoch sources build from their epoch tag, depends from their default branch.
+      - name: Checkout ${{ matrix.repo }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ matrix.repo }}
+          ref: ${{ matrix.kind == 'epoch' && format('epoch-{0}', needs.plan.outputs.epoch) || '' }}
+          lfs: ${{ matrix.lfs == true }}
+          path: src
+          persist-credentials: false
+
+      - name: Build packages
+        uses: jtdor/build-deb-action@473136f14a42a231124c1f7cefaedfe941203c38  # v1.9.1
+        env:
+          DEB_BUILD_OPTIONS: noautodbgsym
+          SOURCE_NAME: ${{ matrix.name }}
+          SOURCE_KIND: ${{ matrix.kind }}
+          PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
+          EPOCH: ${{ needs.plan.outputs.epoch }}
+          DEBFULLNAME: ${{ vars.DEBFULLNAME || github.repository_owner }}
+          DEBEMAIL: ${{ vars.DEBEMAIL || format('{0}@users.noreply.github.com', github.repository_owner) }}
+        with:
+          docker-image: debian:sid
+          source-dir: src
+          artifacts-dir: out
+          extra-build-deps: perl ${{ matrix.extra_build_deps }}
+          before-build-hook: sh scripts/prepare-source.sh
+          # The checkout is pristine; pre-clean is where upstream vendors crates.
+          buildpackage-opts: --build=binary --no-sign --no-pre-clean
+
+      - name: Collect and check packages
+        env:
+          SOURCE_NAME: ${{ matrix.name }}
+        run: scripts/collect-packages.sh
+
+      - name: Upload packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: packages-${{ matrix.name }}
+          path: |
+            out/*.deb
+            out/*.buildinfo
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    name: Publish release ${{ needs.plan.outputs.version }}
+    needs: [plan, build]
+    if: github.event_name == 'schedule' || inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the release and its tag
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EPOCH: ${{ needs.plan.outputs.epoch }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: out
+
+      - name: Publish release
+        working-directory: out
+        run: |
+          sha256sum -- *.deb >SHA256SUMS
+          gh release create "$VERSION" ./*.deb ./*.buildinfo SHA256SUMS \
+            --target "$GITHUB_SHA" \
+            --latest \
+            --title "COSMIC epoch $VERSION for Debian unstable" \
+            --notes "Debian unstable (sid) packages of the COSMIC desktop, built from upstream [epoch-$EPOCH](https://github.com/pop-os/cosmic-epoch/releases/tag/epoch-$EPOCH), including optional apps and the packages COSMIC needs that Debian doesn't ship.
+
+          Each \`.buildinfo\` file records the exact Debian package versions its package was built against."
+
+  apt-repo:
+    name: APT repository
+    needs: [plan, release]
+    uses: ./.github/workflows/apt-repo.yml
+    with:
+      tag: ${{ needs.plan.outputs.version }}
+    secrets:
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSPHRASE }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

@@ -1,0 +1,90 @@
+# Rebuilds the signed APT repository on GitHub Pages from one release's
+# packages. Called by the Release workflow; run it manually to republish
+# (e.g. after rotating the signing key) without rebuilding packages.
+name: APT repository
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      SIGNING_KEY:
+        required: true
+      SIGNING_KEY_PASSPHRASE:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to publish (empty = latest release)
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.download.outputs.tag }}
+    steps:
+      - name: Download packages
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          tag=${TAG:-$(gh release view --json tagName --jq .tagName)}
+          gh release download "$tag" --pattern '*.deb' --dir packages
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
+
+      - name: Create APT repository
+        id: apt
+        uses: morph027/apt-repo-action@b891498be5731844ce362eec9c07e929fe68f4fa  # v3.10
+        with:
+          repo-name: ${{ github.event.repository.name }}
+          scan-dir: packages
+          signing-key: ${{ secrets.SIGNING_KEY }}
+          signing-key-passphrase: ${{ secrets.SIGNING_KEY_PASSPHRASE }}
+          codename: sid
+          suite: unstable
+          components: main
+          architectures: amd64
+          origin: COSMIC for Debian unstable - ${{ github.server_url }}/${{ github.repository }}
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: ${{ steps.apt.outputs.dir }}
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # Only one deployment at a time; a newer one waits for the current one.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+
+      - name: Summary
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: echo "### APT repository updated to release $TAG" >>"$GITHUB_STEP_SUMMARY"
