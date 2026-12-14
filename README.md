@@ -96,12 +96,20 @@ repositories.
 
 Install this repository with the following commands:
 
-```bash
+```sh
 # Add the repository signing key (ASCII format)
-$ sudo curl -sfLo /etc/apt/keyrings/cosmic-debian-keyring.asc https://mateusrdp.github.io/cosmic-debian/gpg.key
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/cosmic-debian-keyring.asc https://mateusrdp.github.io/cosmic-debian/gpg.key
 
-# Add the repository to sources (old format, one line)
-$ echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/cosmic-debian-keyring.asc] https://mateusrdp.github.io/cosmic-debian/ sid main" | sudo tee /etc/apt/sources.list.d/cosmic-debian.list
+# Add the repository to sources (deb822 format)
+sudo tee /etc/apt/sources.list.d/cosmic-debian.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://mateusrdp.github.io/cosmic-debian/
+Suites: sid
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/cosmic-debian-keyring.asc
+EOF
 ```
 
 then update your local APT caches with `sudo apt update` command.
@@ -135,7 +143,8 @@ The packages keep the same names, so replacing the source is enough: the next
 release of this repository has a higher version and `apt upgrade` moves to it.
 
 ```sh
-sudo rm /etc/apt/sources.list.d/cosmic-debian.list /etc/apt/keyrings/cosmic-debian-keyring.asc
+sudo rm -f /etc/apt/sources.list.d/cosmic-debian.list /etc/apt/sources.list.d/cosmic-debian.sources \
+  /etc/apt/keyrings/cosmic-debian-keyring.asc
 # then add this repository as shown in "Debian APT Repository" above
 sudo apt update && sudo apt upgrade
 ```
