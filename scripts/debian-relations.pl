@@ -18,12 +18,16 @@ my @RUNTIME_FIELDS = qw(Pre-Depends Depends Recommends Suggests);
 my @BUILD_FIELDS   = qw(Build-Depends Build-Depends-Arch Build-Depends-Indep);
 my $OPERATOR       = qr/<<|<=|>=|>>|=|<|>/;
 
-# Exact versions become lower bounds and upper bounds are dropped.
+# Exact versions become lower bounds and upper bounds are dropped. Each change
+# is reported as a workflow warning so dropped bounds can be reviewed for
+# documented incompatibilities (and pinned if needed).
 sub relax {
-    my ($relations) = @_;
-    $relations =~ s/\(\s*=\s*/(>= /g;
-    $relations =~ s/\s*\(\s*(?:<<|<=|<)\s*[^)]*\)//g;
-    return $relations;
+    my ($relations, $context) = @_;
+    my $relaxed = $relations =~ s/\(\s*=\s*/(>= /gr;
+    $relaxed =~ s/\s*\(\s*(?:<<|<=|<)\s*[^)]*\)//g;
+    print "::warning title=Relaxed dependency::$context: '$relations' became '$relaxed'\n"
+      if $relaxed ne $relations;
+    return $relaxed;
 }
 
 # Splits a relation field into its comma-separated clauses. Commas never occur
@@ -69,7 +73,7 @@ sub edit_fields {
     my ($paragraph, $name, $fields, $relax, @edits) = @_;
     for my $field (@$fields) {
         my @clauses = clauses($paragraph->{$field});
-        @clauses = map { relax($_) } @clauses if $relax;
+        @clauses = map { relax($_, "$name $field") } @clauses if $relax;
         for my $edit (grep { $_->{package} eq $name && $_->{field} eq $field } @edits) {
             @clauses = grep { clause_package($_) ne $edit->{remove} } @clauses
               if defined $edit->{remove};
@@ -125,7 +129,7 @@ sub relax_substvars {
         my @lines = map {
             my ($name, $assign, $value) = /^([^?=]+)(\??=)(.*)$/;
             defined $name && $name =~ /:(?:Pre-Depends|Depends|Recommends|Suggests)$/
-              ? $name . $assign . relax($value) . "\n"
+              ? $name . $assign . relax($value, "$file $name") . "\n"
               : $_
         } <$in>;
         close $in;
