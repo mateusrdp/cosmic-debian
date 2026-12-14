@@ -1,0 +1,74 @@
+{
+  "ignored_epoch_repos": [
+    "pop-os/cosmic-sound-theme",
+    "pop-os/simple-wrapper"
+  ],
+  "sources": [
+    { "name": "cosmic-applets", "repo": "pop-os/cosmic-applets", "kind": "epoch" },
+    { "name": "cosmic-app-library", "repo": "pop-os/cosmic-applibrary", "kind": "epoch" },
+    { "name": "cosmic-bg", "repo": "pop-os/cosmic-bg", "kind": "epoch" },
+    { "name": "cosmic-comp", "repo": "pop-os/cosmic-comp", "kind": "epoch" },
+    { "name": "cosmic-greeter", "repo": "pop-os/cosmic-greeter", "kind": "epoch", "lfs": true },
+    { "name": "cosmic-icons", "repo": "pop-os/cosmic-icons", "kind": "epoch" },
+    { "name": "cosmic-idle", "repo": "pop-os/cosmic-idle", "kind": "epoch" },
+    {
+      "name": "cosmic-initial-setup", "repo": "pop-os/cosmic-initial-setup", "kind": "epoch", "lfs": true,
+      "exclude": ["cosmic-initial-setup-casper"]
+    },
+    { "name": "cosmic-launcher", "repo": "pop-os/cosmic-launcher", "kind": "epoch" },
+    { "name": "cosmic-notifications", "repo": "pop-os/cosmic-notifications", "kind": "epoch" },
+    { "name": "cosmic-osd", "repo": "pop-os/cosmic-osd", "kind": "epoch" },
+    { "name": "cosmic-osk", "repo": "pop-os/cosmic-osk", "kind": "epoch" },
+    { "name": "cosmic-panel", "repo": "pop-os/cosmic-panel", "kind": "epoch" },
+    { "name": "cosmic-randr", "repo": "pop-os/cosmic-randr", "kind": "epoch" },
+    { "name": "cosmic-screenshot", "repo": "pop-os/cosmic-screenshot", "kind": "epoch" },
+    {
+      "name": "cosmic-session", "repo": "pop-os/cosmic-session", "kind": "epoch",
+      "control": [
+        { "package": "cosmic-session", "field": "Depends", "remove": "cosmic-files" },
+        { "package": "cosmic-session", "field": "Recommends", "add": "cosmic-files" }
+      ]
+    },
+    {
+      "name": "cosmic-settings", "repo": "pop-os/cosmic-settings", "kind": "epoch",
+      "control": [
+        { "package": "cosmic-settings", "field": "Depends", "remove": "nm-connection-editor" },
+        { "package": "cosmic-settings", "field": "Depends", "add": "nm-connection-editor | network-manager-applet" }
+      ]
+    },
+    { "name": "cosmic-settings-daemon", "repo": "pop-os/cosmic-settings-daemon", "kind": "epoch" },
+    { "name": "cosmic-wallpapers", "repo": "pop-os/cosmic-wallpapers", "kind": "epoch", "lfs": true },
+    { "name": "cosmic-workspaces", "repo": "pop-os/cosmic-workspaces-epoch", "kind": "epoch" },
+    {
+      "name": "pop-launcher", "repo": "pop-os/launcher", "kind": "epoch",
+      "exclude": ["pop-launcher-system76-power"]
+    },
+    { "name": "xdg-desktop-portal-cosmic", "repo": "pop-os/xdg-desktop-portal-cosmic", "kind": "epoch" },
+
+    { "name": "cosmic-edit", "repo": "pop-os/cosmic-edit", "kind": "epoch" },
+    { "name": "cosmic-files", "repo": "pop-os/cosmic-files", "kind": "epoch" },
+    { "name": "cosmic-monitor", "repo": "pop-os/cosmic-monitor", "kind": "epoch" },
+    { "name": "cosmic-player", "repo": "pop-os/cosmic-player", "kind": "epoch" },
+    {
+      "name": "cosmic-store", "repo": "pop-os/cosmic-store", "kind": "epoch",
+      "control": [
+        { "package": "cosmic-store", "field": "Depends", "add": "flatpak" }
+      ]
+    },
+    { "name": "cosmic-term", "repo": "pop-os/cosmic-term", "kind": "epoch" },
+    { "name": "cosmic-viewer", "repo": "pop-os/cosmic-viewer", "kind": "epoch", "extra_build_deps": "aom-tools" },
+
+    { "name": "adw-gtk3", "repo": "pop-os/adw-gtk3", "kind": "depends" },
+    { "name": "appstream-data-pop", "repo": "pop-os/appstream-data", "kind": "depends" },
+    { "name": "cosmic-theme-bundles", "repo": "pop-os/cosmic-theme-bundles", "kind": "depends", "lfs": true },
+    { "name": "pop-fonts", "repo": "pop-os/fonts", "kind": "depends" },
+    {
+      "name": "pop-icon-theme", "repo": "pop-os/icon-theme", "kind": "depends",
+      "exclude": ["gnome-shell-extension-pop-battery-icon-fix"]
+    },
+    {
+      "name": "pop-sound-theme", "repo": "pop-os/gtk-theme", "kind": "depends",
+      "exclude": ["pop-gnome-shell-theme", "pop-gtk-theme"]
+    }
+  ]
+}

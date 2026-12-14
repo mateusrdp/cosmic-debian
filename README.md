@@ -1,15 +1,18 @@
-# COSMIC DE for Debian testing distribution
+# COSMIC DE for Debian unstable (sid)
 
-[![Debian testing badge](https://img.shields.io/badge/Debian-testing-green?logo=debian&style=for-the-badge)](https://www.debian.org/devel/testing) ![APT Repository badge](https://img.shields.io/badge/APT-Repository-green?style=for-the-badge) [![Badge for COSMIC release version](https://shields.io/endpoint?url=https://gist.githubusercontent.com/lcheylus/6709cbe37e469a749fd3e179dd03c0db/raw/cosmic-badge.json&logo=system76&style=for-the-badge)](https://github.com/pop-os/cosmic-epoch/)
+[![Debian unstable badge](https://img.shields.io/badge/Debian-unstable-green?logo=debian&style=for-the-badge)](https://wiki.debian.org/DebianUnstable) ![APT Repository badge](https://img.shields.io/badge/APT-Repository-green?style=for-the-badge) [![Release workflow](https://img.shields.io/github/v/release/mateusrdp/cosmic-debian?label=COSMIC%20epoch&logo=system76&style=for-the-badge)](https://github.com/mateusrdp/cosmic-debian/releases/latest)
 
 This repository provides the full **[COSMIC Desktop
 Environment](https://system76.com/cosmic)**, built from source as Debian
-packages for **Debian (forky) testing** Linux distribution. Each release
-corresponds to an official COSMIC Epoch release.
+packages for **Debian unstable (sid)**. Each release corresponds to an official
+COSMIC Epoch release.
 
-These packages are built via GitHub Actions on Debian **testing** distribution
-(current version `forky/sid`) for **amd64** architecture only. They probably
-also work on unstable distribution (**not tested**).
+These packages are built via GitHub Actions in a Debian **unstable** container
+for **amd64** architecture only. A new upstream epoch is picked up automatically
+every Friday (see [Releases and maintenance](#releases-and-maintenance)).
+
+It is a fork of [lcheylus/cosmic-debian](https://github.com/lcheylus/cosmic-debian),
+which targets Debian testing.
 
 Main GitHub repository of COSMIC DE https://github.com/pop-os/cosmic-epoch/
 
@@ -19,7 +22,7 @@ Main GitHub repository of COSMIC DE https://github.com/pop-os/cosmic-epoch/
 
 > [!IMPORTANT]
 Backup your system before installing COSMIC using this repository. Or install it
-on a disposable Debian testing installation used for conducting tests.
+on a disposable Debian unstable installation used for conducting tests.
 
 By default, a display manager (LightDM, GDM, SDDM...) is configured and invoked
 to start an X11 or Wayland session. To disable it and log-in in console using
@@ -50,7 +53,7 @@ first with `sudo apt install curl jq` command if needed.
 **Download `install.sh` script shell**
 
 ```sh
-$ curl -O https://raw.githubusercontent.com/lcheylus/cosmic-debian/refs/heads/main/install.sh
+$ curl -O https://raw.githubusercontent.com/mateusrdp/cosmic-debian/refs/heads/main/install.sh
 
 $ chmod +x install.sh
 ```
@@ -86,7 +89,7 @@ sudo ./install.sh
 ### 2. Debian APT Repository
 
 An APT Repository is available via my [GitHub
-pages](https://lcheylus.github.io/cosmic-debian/) (the files and directories are
+pages](https://mateusrdp.github.io/cosmic-debian/) (the files and directories are
 not browsable). It contains Debian `.deb` files to install all the COSMIC
 components and applications + depends not available in official Debian APT
 repositories.
@@ -95,10 +98,10 @@ Install this repository with the following commands:
 
 ```bash
 # Add the repository signing key (ASCII format)
-$ sudo curl -sfLo /etc/apt/keyrings/cosmic-debian-keyring.asc https://lcheylus.github.io/cosmic-debian/gpg.key
+$ sudo curl -sfLo /etc/apt/keyrings/cosmic-debian-keyring.asc https://mateusrdp.github.io/cosmic-debian/gpg.key
 
 # Add the repository to sources (old format, one line)
-$ echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/cosmic-debian-keyring.asc] https://lcheylus.github.io/cosmic-debian/ forky main" | sudo tee /etc/apt/sources.list.d/cosmic-debian.list
+$ echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/cosmic-debian-keyring.asc] https://mateusrdp.github.io/cosmic-debian/ sid main" | sudo tee /etc/apt/sources.list.d/cosmic-debian.list
 ```
 
 then update your local APT caches with `sudo apt update` command.
@@ -125,6 +128,17 @@ downloads the latest available version of Debian packages and install them via
 
 If you use the APT Repository, proceed as usual with `apt update && apt upgrade`
 commands.
+
+### Switch from lcheylus/cosmic-debian
+
+The packages keep the same names, so replacing the source is enough: the next
+release of this repository has a higher version and `apt upgrade` moves to it.
+
+```sh
+sudo rm /etc/apt/sources.list.d/cosmic-debian.list /etc/apt/keyrings/cosmic-debian-keyring.asc
+# then add this repository as shown in "Debian APT Repository" above
+sudo apt update && sudo apt upgrade
+```
 
 ---
 
@@ -208,4 +222,64 @@ available as official Debian packages.
 | [appstream-data-pop](https://github.com/pop-os/appstream-data) | AppStream data for Pop!_OS      | cosmic-initial-setup<br>cosmic-osk<br>cosmic-store |
 | [pop-fonts](https://github.com/pop-os/fonts)                   | Pop fonts                       | cosmic-session         |
 | [pop-icon-theme](https://github.com/pop-os/icon-theme)         | Pop icons                       | cosmic-icons           |
+| [cosmic-theme-bundles](https://github.com/pop-os/cosmic-theme-bundles) | Built-in COSMIC theme bundles | cosmic-settings |
 | [pop-sound-theme](https://github.com/pop-os/gtk-theme/)        | Pop sound theme                 | cosmic-settings-daemon |
+
+---
+
+## Releases and maintenance
+
+The **Release** workflow does everything, with no manual steps:
+
+- **Every Friday at 07:00 AEST** it checks the latest stable `epoch-X.Y.Z` tag
+  of [cosmic-epoch](https://github.com/pop-os/cosmic-epoch) and, if it isn't
+  released here yet, builds all packages in a `debian:sid` container, publishes
+  the GitHub release and refreshes the APT repository.
+- **Manually**: Actions → Release → Run workflow, optionally with an epoch
+  (`gh workflow run release.yml -f epoch=1.12.0`). Leaving it empty builds the
+  latest epoch. Re-running an already released epoch publishes a rebuild
+  (`1.12.0+b1`, `+b2`…) so apt picks it up. Untick *publish* to only test a
+  build.
+
+Epoch components and apps build from their `epoch-X.Y.Z` tag; the depends
+packages Debian lacks build from their upstream default branch with every
+release. All of them are listed in [`config/sources.json`](config/sources.json),
+including the few `debian/control` edits and the binary packages left out. A run
+warns when an epoch contains an upstream repository that isn't listed there.
+
+First-time setup of a fork (Actions, Pages, signing key, maintainer identity,
+first release) is a single command: `scripts/setup-github.sh`.
+
+### Dependency versions and pins
+
+Built packages only require **at least** the version of each dependency they
+were built against (`libfoo (>= X)`), so newer libraries in sid never block
+upgrades or require a rebuild. Exact (`=`) versions are turned into lower
+bounds and upper bounds (`<<`, `<=`) are dropped, both in `debian/control` and
+in the dependencies generated at build time. A check after each build fails the
+release if any other kind of bound slips through.
+
+Each release ships a `.buildinfo` per source package with the exact versions it
+was built against, which is the record of known-good versions.
+
+When a dependency is shown to break COSMIC, record a compatible range in
+[`config/pins.json`](config/pins.json):
+
+```json
+{
+  "pins": [
+    {
+      "package": "cosmic-comp",
+      "dependency": "libinput10",
+      "compatible": "<< 1.29",
+      "pinned": true,
+      "evidence": "https://github.com/pop-os/cosmic-comp/issues/0000"
+    }
+  ]
+}
+```
+
+`compatible` is a Debian version range applied to the `Depends` of `package`
+only while `pinned` is `true`, and `evidence` is required for active pins. Set
+`pinned` to `false` (keeping the entry as a record) once a rebuild or upstream
+fix resolves it, then run the Release workflow to publish a rebuild.
